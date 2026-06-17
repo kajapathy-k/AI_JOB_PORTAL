@@ -96,6 +96,9 @@ backend/
     jobs/                 # :9002 — jobs CRUD + applications + apply orchestration
     screening/            # :9003 — PDF parse + LangGraph resume screening
     interview/            # :9004 — voice interview (LangGraph interrupt loop)
+    devops_agent/         # :9005 — generates CI/CD + Dockerfile + K8s manifests
+    k8s_analyzer/         # :9006 — K8s log analysis & anomaly detection agent
+      k8s/                #   ServiceAccount/RBAC + Deployment manifests for EKS
   seed.py                 # demo users + jobs
   start_all.sh            # launch everything
 frontend/
@@ -108,8 +111,64 @@ frontend/
                           # CandidateDashboard, RecruiterDashboard, NewJob, JobApplicants
 ```
 
+## K8s Anomaly Detection Agent (`:9006`)
+An ops agent (case study #2) that watches the **EKS cluster the app runs on**,
+detects unhealthy pods, and explains them with AI. It mirrors the existing
+LangGraph + Groq pattern and is gated to the **recruiter** role (the platform/ops
+surface, same as the deployment assistant). It is **read-only** — it never
+mutates the cluster.
+
+**What it does**
+- Lists pods and flags anomalies from container status alone (no LLM, cheap):
+  `CrashLoopBackOff`, `ImagePullBackOff` / `ErrImagePull`, `OOMKilled`, and pods
+  past `K8S_RESTART_THRESHOLD` restarts.
+- For each anomaly, pulls the recent log tail (the *crashed* instance via
+  `previous=True`) and recent pod events.
+- Asks Groq (Llama 3.3 70B, JSON mode) for a structured finding:
+  `{anomaly_type, root_cause, suggested_fix, severity P1–P4, confidence}`.
+- Returns findings sorted by severity; optionally posts a summary to Slack.
+
+**LangGraph pipeline** (`services/k8s_analyzer/analyzer_graph.py`):
+`collect_pods → enrich_and_classify → summarize → notify`
+
+**Endpoints** (through the gateway):
+| Method | Path          | Auth      | Purpose                                  |
+|--------|---------------|-----------|------------------------------------------|
+| GET    | `/k8s/health` | none      | Service status + `enabled` flag          |
+| POST   | `/k8s/scan`   | recruiter | `{namespaces, tail_lines, dry_run}` → findings |
+
+**UI:** recruiter navbar → *Platform Engineering → K8s Anomaly Detection Agent*
+(`/k8s-analyzer`): pick namespaces, toggle dry-run, view severity-colored cards
+with root cause, suggested fix, and collapsible log excerpts.
+
+**Config** (`backend/.env`, all optional with sane defaults):
+| Var | Default | Meaning |
+|-----|---------|---------|
+| `K8S_ANALYZER_ENABLED`   | `true`    | Toggle reported by `/k8s/health` |
+| `K8S_DEFAULT_NAMESPACES` | `default` | CSV; used when a request omits namespaces |
+| `K8S_LOG_TAIL_LINES`     | `200`     | Log lines pulled per anomaly |
+| `K8S_RESTART_THRESHOLD`  | `5`       | Restart count that counts as an anomaly |
+| `SLACK_WEBHOOK_URL`      | *(blank)* | Slack incoming webhook; blank = notify disabled |
+
+**Cluster access**
+- It needs the official `kubernetes` client (already in `requirements.txt`).
+- **Locally:** uses your kubeconfig — point it at EKS with
+  `aws eks update-kubeconfig --name <cluster>` (or use `kind`/`minikube`).
+- **In EKS:** runs under a ServiceAccount via `load_incluster_config()`. Apply the
+  manifests in `services/k8s_analyzer/k8s/`:
+  ```bash
+  kubectl apply -f backend/services/k8s_analyzer/k8s/rbac.yaml        # SA + read-only ClusterRole/Binding
+  kubectl apply -f backend/services/k8s_analyzer/k8s/deployment.yaml  # Deployment + Service (+ optional CronJob sweep)
+  ```
+  The ClusterRole grants only `get`/`list` on `pods`, `pods/log`, and `events` —
+  no AWS IAM/IRSA required (pure Kubernetes API).
+
+> If the cluster is unreachable or `kubernetes` isn't configured, `/k8s/scan`
+> still returns a clean `completed` response with the failure noted in `errors`
+> (it never 500s).
+
 ## Notes
-- **Ports:** services run on `9001–9004` and the gateway on `8000` to avoid
+- **Ports:** services run on `9001–9006` and the gateway on `8000` to avoid
   colliding with other local stacks that grab `80xx`. Override any URL via
   `.env`.
 - **State is in-memory** for interviews (`MemorySaver`); restarting interview-service

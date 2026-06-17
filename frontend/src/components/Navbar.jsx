@@ -34,7 +34,8 @@ export default function Navbar() {
         ? "text-brand-300 bg-brand-400/10 ring-1 ring-brand-400/30"
         : "text-slate-400 hover:text-white hover:bg-white/5"
     }`;
-  const toolsActive = location.pathname === "/devops-agent";
+  const toolsActive =
+    location.pathname === "/devops-agent" || location.pathname === "/k8s-analyzer";
   const toolsButtonClass = `inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg transition-all ${
     toolsActive || toolsOpen
       ? "text-brand-300 bg-brand-400/10 ring-1 ring-brand-400/30"
@@ -140,6 +141,24 @@ export default function Navbar() {
                       </span>
                       <span className="mt-0.5 block text-xs text-slate-500">
                         Deployment assets for HireVoice services
+                      </span>
+                    </NavLink>
+                    <NavLink
+                      to="/k8s-analyzer"
+                      className={({ isActive }) =>
+                        `block rounded-lg px-3 py-3 transition-all ${
+                          isActive
+                            ? "bg-brand-400/10 text-brand-200 ring-1 ring-brand-400/30"
+                            : "text-slate-300 hover:bg-white/5 hover:text-white"
+                        }`
+                      }
+                      role="menuitem"
+                    >
+                      <span className="block text-sm font-semibold">
+                        K8s Anomaly Detection Agent
+                      </span>
+                      <span className="mt-0.5 block text-xs text-slate-500">
+                        Scan EKS for pod failures with AI root-cause analysis
                       </span>
                     </NavLink>
                   </div>

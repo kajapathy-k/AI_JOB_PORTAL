@@ -24,6 +24,7 @@ $services = @(
     @{ Name = "screening-service"; Module = "services.screening.main:app"; Port = 9003 },
     @{ Name = "interview-service"; Module = "services.interview.main:app"; Port = 9004 },
     @{ Name = "devops-agent";      Module = "services.devops_agent.main:app"; Port = 9005 },
+    @{ Name = "k8s-analyzer";      Module = "services.k8s_analyzer.main:app"; Port = 9006 },
     @{ Name = "gateway";           Module = "gateway:app";                 Port = 8000 }
 )
 

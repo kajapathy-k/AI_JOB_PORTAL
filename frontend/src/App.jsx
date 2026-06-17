@@ -14,6 +14,7 @@ import RecruiterDashboard from "./pages/RecruiterDashboard.jsx";
 import NewJob from "./pages/NewJob.jsx";
 import JobApplicants from "./pages/JobApplicants.jsx";
 import DevOpsAgent from "./pages/DevOpsAgent.jsx";
+import K8sAnalyzer from "./pages/K8sAnalyzer.jsx";
 
 // Gate a route on being logged in (and optionally on a role).
 function Protected({ children, role }) {
@@ -101,6 +102,14 @@ export default function App() {
             element={
               <Protected role="recruiter">
                 <DevOpsAgent />
+              </Protected>
+            }
+          />
+          <Route
+            path="/k8s-analyzer"
+            element={
+              <Protected role="recruiter">
+                <K8sAnalyzer />
               </Protected>
             }
           />

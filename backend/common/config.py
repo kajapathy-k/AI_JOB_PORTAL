@@ -29,6 +29,7 @@ JOBS_URL = os.environ.get("JOBS_URL", "http://localhost:9002")
 SCREENING_URL = os.environ.get("SCREENING_URL", "http://localhost:9003")
 INTERVIEW_URL = os.environ.get("INTERVIEW_URL", "http://localhost:9004")
 DEVOPS_AGENT_URL = os.environ.get("DEVOPS_AGENT_URL", "http://localhost:9005")
+K8S_ANALYZER_URL = os.environ.get("K8S_ANALYZER_URL", "http://localhost:9006")
 
 # devops_agent skeleton controls. These are intentionally generic until the
 # service grows real agent behavior.
@@ -40,6 +41,25 @@ DEVOPS_AGENT_ENABLED = os.environ.get("DEVOPS_AGENT_ENABLED", "true").lower() in
 )
 DEVOPS_AGENT_TIMEOUT_SECONDS = int(os.environ.get("DEVOPS_AGENT_TIMEOUT_SECONDS", "120"))
 DEVOPS_AGENT_MAX_STEPS = int(os.environ.get("DEVOPS_AGENT_MAX_STEPS", "5"))
+
+# k8s_analyzer (:9006) — Kubernetes log analysis & anomaly detection agent.
+K8S_ANALYZER_ENABLED = os.environ.get("K8S_ANALYZER_ENABLED", "true").lower() in (
+    "1",
+    "true",
+    "yes",
+    "on",
+)
+# Namespaces to scan by default when a request doesn't specify any (CSV).
+K8S_DEFAULT_NAMESPACES = [
+    ns.strip()
+    for ns in os.environ.get("K8S_DEFAULT_NAMESPACES", "default").split(",")
+    if ns.strip()
+]
+K8S_LOG_TAIL_LINES = int(os.environ.get("K8S_LOG_TAIL_LINES", "200"))
+K8S_RESTART_THRESHOLD = int(os.environ.get("K8S_RESTART_THRESHOLD", "5"))
+# Optional Slack incoming webhook for anomaly notifications. Empty => no-op
+# (the rendered payload is still returned inline / dry-run only).
+SLACK_WEBHOOK_URL = os.environ.get("SLACK_WEBHOOK_URL", "")
 
 # Frontend origin allowed through CORS (gateway only — services sit behind it).
 FRONTEND_ORIGIN = os.environ.get("FRONTEND_ORIGIN", "http://localhost:5173")

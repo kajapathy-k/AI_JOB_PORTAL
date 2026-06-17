@@ -29,6 +29,7 @@ start jobs-service      services.jobs.main:app       9002
 start screening-service services.screening.main:app  9003
 start interview-service services.interview.main:app  9004
 start devops-agent      services.devops_agent.main:app 9005
+start k8s-analyzer      services.k8s_analyzer.main:app 9006
 start gateway           gateway:app                  8000
 
 echo

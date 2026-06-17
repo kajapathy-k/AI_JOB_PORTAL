@@ -8,6 +8,7 @@ exactly one place and services stay internal.
   /jobs/*, /applications/*        -> jobs-service      (:9002)
   /interview/*                    -> interview-service (:9004)
   /devops/*                       -> devops_agent      (:9005)
+  /k8s/*                          -> k8s_analyzer      (:9006)
 
 screening-service (:9003) is intentionally NOT proxied — only jobs-service
 calls it, server-to-server, during the apply flow.
@@ -16,7 +17,13 @@ import httpx
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
-from common.config import AUTH_URL, DEVOPS_AGENT_URL, INTERVIEW_URL, JOBS_URL
+from common.config import (
+    AUTH_URL,
+    DEVOPS_AGENT_URL,
+    INTERVIEW_URL,
+    JOBS_URL,
+    K8S_ANALYZER_URL,
+)
 
 # Longest-prefix match wins, so order matters less, but keep it readable.
 ROUTES = {
@@ -25,6 +32,7 @@ ROUTES = {
     "/applications": JOBS_URL,
     "/interview": INTERVIEW_URL,
     "/devops": DEVOPS_AGENT_URL,
+    "/k8s": K8S_ANALYZER_URL,
 }
 
 # Hop-by-hop headers must not be forwarded (RFC 7230 §6.1).

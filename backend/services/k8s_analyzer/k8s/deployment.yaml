@@ -1,0 +1,106 @@
+# Deployment for the k8s_analyzer service on EKS.
+# Runs under the k8s-analyzer ServiceAccount so load_incluster_config() picks
+# up the mounted token automatically (see rbac.yaml). Replace the image ref
+# with your ECR repository.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k8s-analyzer
+  namespace: hirevoice
+  labels:
+    app: k8s-analyzer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: k8s-analyzer
+  template:
+    metadata:
+      labels:
+        app: k8s-analyzer
+    spec:
+      serviceAccountName: k8s-analyzer
+      containers:
+        - name: k8s-analyzer
+          image: <ACCOUNT_ID>.dkr.ecr.<REGION>.amazonaws.com/hirevoice-k8s-analyzer:latest
+          command: ["uvicorn", "services.k8s_analyzer.main:app", "--host", "0.0.0.0", "--port", "9006"]
+          ports:
+            - containerPort: 9006
+          env:
+            - name: GROQ_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: hirevoice-secrets
+                  key: GROQ_API_KEY
+            - name: K8S_DEFAULT_NAMESPACES
+              value: "hirevoice"
+            - name: SLACK_WEBHOOK_URL
+              valueFrom:
+                secretKeyRef:
+                  name: hirevoice-secrets
+                  key: SLACK_WEBHOOK_URL
+                  optional: true
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 9006
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 9006
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: k8s-analyzer
+  namespace: hirevoice
+spec:
+  selector:
+    app: k8s-analyzer
+  ports:
+    - port: 9006
+      targetPort: 9006
+---
+# Optional continuous mode: sweep the cluster every 15 minutes and post to
+# Slack (dry_run=false). Requires a recruiter/ops JWT in the hirevoice-secrets
+# Secret under key K8S_SCAN_TOKEN. Remove if you prefer on-demand UI scans only.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: k8s-analyzer-sweep
+  namespace: hirevoice
+spec:
+  schedule: "*/15 * * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: sweep
+              image: curlimages/curl:8.8.0
+              env:
+                - name: K8S_SCAN_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: hirevoice-secrets
+                      key: K8S_SCAN_TOKEN
+              command:
+                - sh
+                - -c
+                - >
+                  curl -sf -X POST http://k8s-analyzer.hirevoice.svc.cluster.local:9006/k8s/scan
+                  -H "Authorization: Bearer ${K8S_SCAN_TOKEN}"
+                  -H "Content-Type: application/json"
+                  -d '{"namespaces":["hirevoice"],"dry_run":false}'

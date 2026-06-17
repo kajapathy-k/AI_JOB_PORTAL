@@ -21,3 +21,6 @@ httpx
 
 # Resume parsing
 pypdf                     # extract text from uploaded PDF resumes
+
+# Kubernetes (k8s_analyzer service: list pods/logs/events for anomaly detection)
+kubernetes
